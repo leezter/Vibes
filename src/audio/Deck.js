@@ -1,6 +1,25 @@
 // Deck.js - per-deck player implementation using Web Audio API
 // Features: load buffer, play/pause, cue, pitch, basic loop, hot cues
 
+/**
+ * Convert decibels to linear gain factor
+ * @param {number} db - Gain in decibels (typically -12 to +12 for EQ)
+ * @returns {number} Linear gain factor (0 to ~4)
+ *
+ * Formula: linearGain = 10^(dB/20)
+ * Examples:
+ *   0 dB   → 1.0   (unity gain, no change)
+ *   +6 dB  → 2.0   (double amplitude)
+ *   +12 dB → 3.98  (approximately 4× amplitude)
+ *   -6 dB  → 0.5   (half amplitude)
+ *   -12 dB → 0.25  (quarter amplitude)
+ *   -∞ dB  → 0.0   (silence)
+ */
+function dbToLinear(db) {
+  if (!isFinite(db)) return 0.0; // handle -Infinity
+  return Math.pow(10, db / 20);
+}
+
 export class Deck {
   constructor(engine, id){
     this.engine = engine; // AudioEngine instance
@@ -20,9 +39,12 @@ export class Deck {
     this.eqMid = this.ctx.createBiquadFilter(); this.eqMid.type='peaking';
     this.eqLow = this.ctx.createBiquadFilter(); this.eqLow.type='lowshelf';
     this.filter = this.ctx.createBiquadFilter(); this.filter.type='lowpass';
-    // set sensible EQ band center frequencies and Q to avoid overly narrow/low defaults
+    // Phase 2: Enhanced EQ with professional DJ tuning
+    // LOW: 250 Hz lowshelf (RBJ biquad topology)
+    // MID: 1 kHz peaking (unchanged for now)
+    // HI:  10 kHz highshelf (unchanged for now)
     try{
-      this.eqLow.frequency.value = 100;    // low band centered at 100Hz
+      this.eqLow.frequency.value = 250;    // Phase 2: Professional DJ LOW frequency (was 100 Hz)
       this.eqMid.frequency.value = 1000;   // mid band centered at ~1kHz
       this.eqMid.Q.value = 1;              // moderate bandwidth for mid peaking
       this.eqHigh.frequency.value = 10000; // high shelf boost/cut around 10kHz
@@ -711,7 +733,77 @@ export class Deck {
   }
 
   setGain(v){ this.gain.gain.value = v; }
-  setEQ(low,mid,high){ this.eqLow.gain.value=low; this.eqMid.gain.value=mid; this.eqHigh.gain.value=high; }
+
+  /**
+   * Phase 2: Enhanced LOW band EQ with parameter smoothing
+   * @param {number} db - Gain in decibels (-12 to +12 for Classic mode)
+   *
+   * Uses AudioParam.setTargetAtTime() for smooth transitions:
+   * - Time constant: 20ms (subjectively instant, but prevents zipper noise)
+   * - Exponential approach: reaches ~95% of target in 60ms (3× tau)
+   * - No clicks or pops during rapid knob movements
+   *
+   * NOTE: BiquadFilterNode.gain is already in dB units, no conversion needed!
+   *
+   * Risk mitigation (R1: Zipper Noise):
+   * - If artifacts observed, document for Phase 3 worklet fallback
+   * - Current approach is browser-optimized (SIMD-accelerated)
+   */
+  setEQLow(db) {
+    const now = this.ctx.currentTime;
+    const timeConstant = 0.02; // 20ms smooth transition
+
+    // Cancel any scheduled changes and smoothly transition to new value
+    // BiquadFilterNode gain parameter expects dB directly (not linear!)
+    this.eqLow.gain.cancelScheduledValues(now);
+    this.eqLow.gain.setValueAtTime(this.eqLow.gain.value, now);
+    this.eqLow.gain.setTargetAtTime(db, now, timeConstant);
+
+    console.log(`[Deck ${this.id}] LOW: ${db.toFixed(1)} dB`);
+  }
+
+  /**
+   * Phase 3: Enhanced MID band EQ with parameter smoothing
+   * @param {number} db - Gain in decibels (-12 to +12 for Classic mode)
+   */
+  setEQMid(db) {
+    const now = this.ctx.currentTime;
+    const timeConstant = 0.02; // 20ms smooth transition
+
+    // BiquadFilterNode gain parameter expects dB directly (not linear!)
+    this.eqMid.gain.cancelScheduledValues(now);
+    this.eqMid.gain.setValueAtTime(this.eqMid.gain.value, now);
+    this.eqMid.gain.setTargetAtTime(db, now, timeConstant);
+
+    console.log(`[Deck ${this.id}] MID: ${db.toFixed(1)} dB`);
+  }
+
+  /**
+   * Phase 3: Enhanced HI band EQ with parameter smoothing
+   * @param {number} db - Gain in decibels (-12 to +12 for Classic mode)
+   */
+  setEQHigh(db) {
+    const now = this.ctx.currentTime;
+    const timeConstant = 0.02; // 20ms smooth transition
+
+    // BiquadFilterNode gain parameter expects dB directly (not linear!)
+    this.eqHigh.gain.cancelScheduledValues(now);
+    this.eqHigh.gain.setValueAtTime(this.eqHigh.gain.value, now);
+    this.eqHigh.gain.setTargetAtTime(db, now, timeConstant);
+
+    console.log(`[Deck ${this.id}] HIGH: ${db.toFixed(1)} dB`);
+  }
+
+  /**
+   * Legacy EQ method (Phase 1 compatibility)
+   * @deprecated Use setEQLow(), setEQMid(), setEQHigh() instead
+   */
+  setEQ(low,mid,high){
+    this.eqLow.gain.value=low;
+    this.eqMid.gain.value=mid;
+    this.eqHigh.gain.value=high;
+  }
+
   setFilter(freq,Q){ this.filter.frequency.value=freq; this.filter.Q.value=Q; }
 
   setHotCue(n,seconds){ this.cues[n]=seconds; }

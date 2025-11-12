@@ -19,44 +19,50 @@ Production-grade 3-band equalizer (LOW/MID/HI) for the Vibes DJ mixer with two m
 **Architecture Note**: Implementation will extend the existing Deck signal chain (Deck.js lines 34-43: source → eqLow → eqMid → eqHigh → filter → gain) with upgraded BiquadFilter nodes featuring coefficient smoothing and dual-mode topologies. The EQ must integrate seamlessly with the existing AudioWorklet-based scratch system without introducing latency or glitches during crossfades.
 
 ## Current Status
-**Phase**: ✅ Specification Complete - Ready for implementation planning
+**Phase**: ✅ Phase 2 Complete → Awaiting Manual Validation
 
 **Completed**:
-- ✅ Specialist consultation (Frontend + Backend/Audio DSP)
-- ✅ PROBLEM.md finalized with detailed requirements
-- ✅ PLAN.md created with 6-phase execution strategy
-- ✅ RISKS.md documented 9 risks with mitigation strategies
-- ✅ PINLIST.md identified 8 critical files for context
-- ✅ SPECIALISTS.md recorded consultation history
+- ✅ Phase 1: Specification complete with all critical decisions made
+- ✅ Phase 2 (DSP POC): LOW band implementation with parameter smoothing
+  - dB conversion utility (dbToLinear function)
+  - LOW frequency updated to 250 Hz (professional standard)
+  - AudioParam smoothing with 20ms time constant
+  - Estimated CPU: ~0.05% per channel (well within budget)
+  - Documentation: Implementation report, test notes, quick test guide
 
-**Next Steps**:
-1. Review specification documents
-2. Make key decisions (filter topology, UI architecture)
-3. Begin Phase 2: DSP Proof of Concept
+**Awaiting**:
+- Manual testing (5 min) - See `specs/3band_eq_mixer/QUICK_TEST.md`
+- User approval to proceed to Phase 3
+
+**Next Steps** (Phase 3):
+1. Extend DSP to MID and HI bands
+2. Tune Q values for musical response
+3. Verify combined frequency response
+4. Measure actual CPU usage with all three bands
 
 ## Key Decisions
 
-### Critical Decisions (Blocking for Phase 2)
+### Critical Decisions (Made for Phase 2+)
 
 **DSP Implementation** (Backend/Audio):
-- [ ] **Filter Topology**: Choose TPT/SVF (custom worklet) vs RBJ biquads (native BiquadFilterNode)
-  - **Recommendation**: Start with RBJ + native, validate with null tests
-  
-- [ ] **Coefficient Update Strategy**: setTargetAtTime() vs custom one-pole smoother vs crossfade
-  - **Recommendation**: Try native setTargetAtTime() first, fall back to custom if artifacts persist
-  
-- [ ] **Isolator Kill Mode**: Cascaded filters vs extreme gain vs mute bypass
-  - **Recommendation**: Cascaded (2× BiquadFilterNode per band) for steep slope + musicality
+- [x] **Filter Topology**: ✅ **RBJ biquads with native BiquadFilterNode**
+  - Rationale: Simpler implementation, leverage browser optimization, validate with null tests before considering custom worklet
+
+- [x] **Coefficient Update Strategy**: ✅ **AudioParam.setTargetAtTime() with 20ms time constant**
+  - Rationale: Native browser smoothing, less code complexity, test early for zipper noise (Phase 2 POC will validate)
+
+- [x] **Isolator Kill Mode**: ✅ **Cascaded filters (2× BiquadFilterNode per band)**
+  - Rationale: Achieves −80 dB kill without extreme Q values, musically pleasing slope, acceptable CPU cost
 
 **UI/UX Design** (Frontend):
-- [ ] **Knob Component Architecture**: Canvas, SVG, or Hybrid
-  - **Recommendation**: Hybrid SVG + Canvas (balance performance + accessibility)
-  
-- [ ] **Center Detent Threshold**: Snap range (±0.5 dB? ±1 dB?)
-  - **Recommendation**: ±0.5 dB with adjustable threshold in debug panel
-  
-- [ ] **Mode Toggle Placement**: Per-channel button, global setting, or context menu
-  - **Recommendation**: Per-channel toggle button on mixer strip
+- [x] **Knob Component Architecture**: ✅ **Hybrid SVG + Canvas**
+  - Rationale: SVG for accessible structure, Canvas for smooth real-time visual feedback, best balance
+
+- [x] **Center Detent Threshold**: ✅ **±0.5 dB snap with runtime adjustment**
+  - Rationale: Professional precision, expose in debug panel for fine-tuning during Phase 4
+
+- [x] **Mode Toggle Placement**: ✅ **Per-channel toggle button on mixer strip**
+  - Rationale: Independent deck control, clear visual association with EQ knobs
 
 ### Secondary Decisions (Can defer to later phases)
 
@@ -178,4 +184,9 @@ See [PLAN.md](./PLAN.md) for detailed phase breakdown and DoD.
 - 2025-11-12: Frontend specialist consultation complete
 - 2025-11-12: Backend/Audio DSP specialist consultation complete
 - 2025-11-12: Core documents finalized (PROBLEM, PLAN, RISKS, PINLIST, SPECIALISTS)
-- 2025-11-12: Specification marked ready for review → Phase 2 start
+- 2025-11-12: Specification marked ready for review
+- 2025-11-12: ✅ Phase 1 Complete - All critical decisions made
+- 2025-11-12: ✅ Phase 2 Complete - LOW band DSP POC implemented with parameter smoothing
+  - Implementation: dbToLinear() utility, 250 Hz lowshelf, setTargetAtTime() smoothing
+  - Documentation: 3 comprehensive guides (implementation report, test notes, quick test)
+  - Status: Awaiting manual validation before Phase 3

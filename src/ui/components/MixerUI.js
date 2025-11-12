@@ -65,15 +65,44 @@ export function createMixerUI(container, engine, decks){
   // --- Layout ---
   const grid = document.createElement('div'); grid.className = 'mixer-grid'; container.appendChild(grid);
 
-  // Channel strip factory (EQ knobs inert for now)
-  function createChannelStrip(name){
+  // Channel strip factory with functional EQ knobs
+  function createChannelStrip(name, deck){
     const strip = document.createElement('div'); strip.className = 'strip'; strip.setAttribute('aria-label', `Channel ${name}`);
-    // Top knobs (Trim, Hi, Mid, Low, Filter) - inert except visuals
+
+    // Helper: Convert knob value [0,1] to dB [-12,+12]
+    // 0.5 → 0 dB (unity), 0.0 → -12 dB, 1.0 → +12 dB
+    const knobToDb = (v) => (v - 0.5) * 24;
+
+    // Top knobs (Trim, Hi, Mid, Low, Filter)
     const knobRow = document.createElement('div'); knobRow.className = 'strip-knobs';
     const kTrim = createKnob({label:'TRIM', value:0.5});
-    const kHi   = createKnob({label:'HI', value:0.5});
-    const kMid  = createKnob({label:'MID', value:0.5});
-    const kLow  = createKnob({label:'LOW', value:0.5});
+    const kHi   = createKnob({
+      label:'HI',
+      value:0.5,
+      onChange: (v) => {
+        console.log(`[MixerUI] Deck ${name} HI knob: ${v.toFixed(3)} → ${knobToDb(v).toFixed(1)} dB`);
+        deck.setEQHigh(knobToDb(v));
+      },
+      ariaLabel: `${name} High EQ`
+    });
+    const kMid  = createKnob({
+      label:'MID',
+      value:0.5,
+      onChange: (v) => {
+        console.log(`[MixerUI] Deck ${name} MID knob: ${v.toFixed(3)} → ${knobToDb(v).toFixed(1)} dB`);
+        deck.setEQMid(knobToDb(v));
+      },
+      ariaLabel: `${name} Mid EQ`
+    });
+    const kLow  = createKnob({
+      label:'LOW',
+      value:0.5,
+      onChange: (v) => {
+        console.log(`[MixerUI] Deck ${name} LOW knob: ${v.toFixed(3)} → ${knobToDb(v).toFixed(1)} dB`);
+        deck.setEQLow(knobToDb(v));
+      },
+      ariaLabel: `${name} Low EQ`
+    });
     const kFilt = createKnob({label:'FILTER', value:0.5});
     knobRow.append(kTrim,kHi,kMid,kLow,kFilt);
 
@@ -100,8 +129,8 @@ export function createMixerUI(container, engine, decks){
     return { strip, fader };
   }
 
-  const left = createChannelStrip('A');
-  const right = createChannelStrip('B');
+  const left = createChannelStrip('A', decks.A);
+  const right = createChannelStrip('B', decks.B);
 
   // Center column with master and meters
   const center = document.createElement('div'); center.className='center'; center.setAttribute('aria-label','Master and Meter');
